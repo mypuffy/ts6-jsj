@@ -6,8 +6,8 @@ import { PageLoader } from '@/components/shared/LoadingSpinner';
 import { useAuthStore } from '@/stores/auth.store';
 
 function AdminRoute({ children }: { children: React.ReactNode }) {
-  const isAdmin = useAuthStore((s) => s.isAdmin());
-  if (!isAdmin) return <Navigate to="/dashboard" replace />;
+  const canManage = useAuthStore((s) => s.canWrite());
+  if (!canManage) return <Navigate to="/dashboard" replace />;
   return <>{children}</>;
 }
 

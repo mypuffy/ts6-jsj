@@ -26,7 +26,7 @@ const ALLOWED_INSTANCE_PARAMS = new Set([
   'serverinstance_serverquery_ban_time',
 ]);
 
-instanceRoutes.put('/', requireRole('admin'), async (req: Request, res: Response, next) => {
+instanceRoutes.put('/', requireRole('admin', 'manager'), async (req: Request, res: Response, next) => {
   try {
     const filtered: Record<string, unknown> = {};
     for (const [key, val] of Object.entries(req.body)) {

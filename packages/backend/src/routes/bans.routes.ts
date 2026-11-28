@@ -14,14 +14,14 @@ banRoutes.get('/', async (req: Request, res: Response, next) => {
   try { res.json(await getClient(req).execute(getSid(req), 'banlist')); } catch (err) { next(err); }
 });
 
-banRoutes.post('/', requireRole('admin'), async (req: Request, res: Response, next) => {
+banRoutes.post('/', requireRole('admin', 'manager'), async (req: Request, res: Response, next) => {
   try { res.status(201).json(await getClient(req).execute(getSid(req), 'banadd', req.body)); } catch (err) { next(err); }
 });
 
-banRoutes.delete('/:banid', requireRole('admin'), async (req: Request, res: Response, next) => {
+banRoutes.delete('/:banid', requireRole('admin', 'manager'), async (req: Request, res: Response, next) => {
   try { res.json(await getClient(req).execute(getSid(req), 'bandel', { banid: String(req.params.banid) })); } catch (err) { next(err); }
 });
 
-banRoutes.delete('/', requireRole('admin'), async (req: Request, res: Response, next) => {
+banRoutes.delete('/', requireRole('admin', 'manager'), async (req: Request, res: Response, next) => {
   try { res.json(await getClient(req).execute(getSid(req), 'bandelall')); } catch (err) { next(err); }
 });

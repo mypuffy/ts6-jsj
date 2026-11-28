@@ -6,6 +6,7 @@ import { generateIdentityAsync, restoreIdentity, type IdentityData } from './tsl
 import { publicItem, type QueueItem } from './playlist/queue.js';
 import type { MusicCommandHandler } from './music-command-handler.js';
 import { decrypt, encrypt } from '../utils/crypto.js';
+import { wsCanSee } from '../utils/ws-scope.js';
 
 const PROGRESS_INTERVAL_MS = 1000;
 const MAX_RECONNECT_ATTEMPTS = 10;
@@ -541,8 +542,9 @@ export class VoiceBotManager extends EventEmitter {
 
   private broadcast(type: string, payload: any): void {
     const msg = JSON.stringify({ type, ...payload });
+    const serverConfigId = payload?.botId !== undefined ? this.getBot(payload.botId)?.currentConfig.serverConfigId ?? -1 : undefined;
     this.wss.clients.forEach((client) => {
-      if (client.readyState === 1) {
+      if (client.readyState === 1 && wsCanSee(client, serverConfigId)) {
         client.send(msg);
       }
     });

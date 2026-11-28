@@ -274,15 +274,30 @@ function UsersTab() {
   const [deleteId, setDeleteId] = useState<number | null>(null);
   const [resetPwUserId, setResetPwUserId] = useState<number | null>(null);
   const [resetPwValue, setResetPwValue] = useState('');
-  const [form, setForm] = useState({ username: '', password: '', displayName: '', role: 'viewer' });
+  const [form, setForm] = useState<{ username: string; password: string; displayName: string; role: string; serverIds: number[] }>({ username: '', password: '', displayName: '', role: 'viewer', serverIds: [] });
+  const [accessUser, setAccessUser] = useState<any | null>(null);
+  const [accessIds, setAccessIds] = useState<number[]>([]);
+  const { data: servers } = useQuery({ queryKey: ['servers'], queryFn: serversApi.list });
+  const serverList: { id: number; name: string; host: string }[] = Array.isArray(servers) ? servers : [];
+  const serverName = (id: number) => serverList.find((sv) => sv.id === id)?.name ?? `#${id}`;
 
   const userList = useMemo(() => (Array.isArray(users) ? users : []), [users]);
+
+  const toggleId = (ids: number[], id: number) => (ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id]);
+
+  const handleSaveAccess = () => {
+    if (!accessUser) return;
+    updateUser.mutate({ id: accessUser.id, data: { serverIds: accessIds } }, {
+      onSuccess: () => { toast.success('Server access updated'); setAccessUser(null); },
+      onError: () => toast.error('Failed to update server access'),
+    });
+  };
 
   if (isLoading) return <PageLoader />;
 
   const handleCreate = () => {
     createUser.mutate(form, {
-      onSuccess: () => { toast.success('User created'); setShowAdd(false); setForm({ username: '', password: '', displayName: '', role: 'viewer' }); },
+      onSuccess: () => { toast.success('User created'); setShowAdd(false); setForm({ username: '', password: '', displayName: '', role: 'viewer', serverIds: [] }); },
       onError: () => toast.error('Failed to create user'),
     });
   };
@@ -290,7 +305,7 @@ function UsersTab() {
   const handleRoleChange = (userId: number, role: string) => {
     updateUser.mutate({ id: userId, data: { role } }, {
       onSuccess: () => toast.success('Role updated'),
-      onError: () => toast.error('Failed to update role'),
+      onError: (err: any) => toast.error(err?.response?.data?.error || 'Failed to update role'),
     });
   };
 
@@ -326,6 +341,7 @@ function UsersTab() {
               <th className="h-10 px-3 text-left font-medium text-muted-foreground">Username</th>
               <th className="h-10 px-3 text-left font-medium text-muted-foreground">Display Name</th>
               <th className="h-10 px-3 text-left font-medium text-muted-foreground">Role</th>
+              <th className="h-10 px-3 text-left font-medium text-muted-foreground">Servers</th>
               <th className="h-10 px-3 text-left font-medium text-muted-foreground">Status</th>
               <th className="h-10 px-3 text-right font-medium text-muted-foreground">Actions</th>
             </tr>
@@ -347,9 +363,31 @@ function UsersTab() {
                         </SelectTrigger>
                         <SelectContent>
                           <SelectItem value="admin">Admin</SelectItem>
+                          <SelectItem value="manager">Manager</SelectItem>
                           <SelectItem value="viewer">Viewer</SelectItem>
                         </SelectContent>
                       </Select>
+                    )}
+                  </td>
+                  <td className="px-3 py-2.5">
+                    {u.role === 'admin' ? (
+                      <span className="text-xs text-muted-foreground">All servers</span>
+                    ) : (
+                      <button
+                        type="button"
+                        className="flex flex-wrap items-center gap-1 text-left"
+                        title="Assign servers"
+                        onClick={() => { setAccessUser(u); setAccessIds(u.serverIds ?? []); }}
+                      >
+                        {(u.serverIds ?? []).length === 0 ? (
+                          <span className="text-xs text-amber-400">None – click to assign</span>
+                        ) : (
+                          (u.serverIds as number[]).map((id) => (
+                            <Badge key={id} variant="secondary" className="text-[10px]">{serverName(id)}</Badge>
+                          ))
+                        )}
+                        <Pencil className="h-3 w-3 text-muted-foreground ml-0.5" />
+                      </button>
                     )}
                   </td>
                   <td className="px-3 py-2.5">
@@ -394,15 +432,41 @@ function UsersTab() {
               <Select value={form.role} onValueChange={(v) => setForm({ ...form, role: v })}>
                 <SelectTrigger><SelectValue /></SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="admin">Admin</SelectItem>
-                  <SelectItem value="viewer">Viewer</SelectItem>
+                  <SelectItem value="admin">Admin – everything, all servers</SelectItem>
+                  <SelectItem value="manager">Manager – full control on assigned servers</SelectItem>
+                  <SelectItem value="viewer">Viewer – read-only on assigned servers</SelectItem>
                 </SelectContent>
               </Select>
             </div>
+            {form.role !== 'admin' && (
+              <div>
+                <Label className="text-xs">Servers</Label>
+                <ServerCheckList servers={serverList} selected={form.serverIds} onToggle={(id) => setForm({ ...form, serverIds: toggleId(form.serverIds, id) })} />
+              </div>
+            )}
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setShowAdd(false)}>Cancel</Button>
             <Button onClick={handleCreate} disabled={!form.username || !form.password}>Create</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Server Access Dialog */}
+      <Dialog open={accessUser !== null} onOpenChange={(v) => { if (!v) setAccessUser(null); }}>
+        <DialogContent className="max-w-sm">
+          <DialogHeader>
+            <DialogTitle className="text-sm">Server access – {accessUser?.username}</DialogTitle>
+          </DialogHeader>
+          <p className="text-xs text-muted-foreground">
+            {accessUser?.role === 'manager'
+              ? 'This manager gets full control over the selected servers only. All other servers stay invisible to them.'
+              : 'This viewer can see the selected servers (read-only). All other servers stay invisible to them.'}
+          </p>
+          <ServerCheckList servers={serverList} selected={accessIds} onToggle={(id) => setAccessIds(toggleId(accessIds, id))} />
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setAccessUser(null)}>Cancel</Button>
+            <Button onClick={handleSaveAccess} disabled={updateUser.isPending}>{updateUser.isPending ? 'Saving...' : 'Save'}</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
@@ -616,5 +680,24 @@ function YtDlpCard() {
         <p className="text-xs text-muted-foreground">If YouTube or SoundCloud suddenly stop working, updating yt-dlp fixes it in most cases. The update survives until the container is rebuilt.</p>
       </CardContent>
     </Card>
+  );
+}
+
+function ServerCheckList({ servers, selected, onToggle }: {
+  servers: { id: number; name: string; host: string }[];
+  selected: number[];
+  onToggle: (id: number) => void;
+}) {
+  if (servers.length === 0) return <p className="text-xs text-muted-foreground">No server connections yet.</p>;
+  return (
+    <div className="mt-1 max-h-56 space-y-1 overflow-y-auto rounded-md border border-border p-2">
+      {servers.map((sv) => (
+        <label key={sv.id} className="flex cursor-pointer items-center gap-2 rounded px-1.5 py-1 text-sm hover:bg-muted/40">
+          <input type="checkbox" className="h-3.5 w-3.5 accent-primary" checked={selected.includes(sv.id)} onChange={() => onToggle(sv.id)} />
+          <span>{sv.name}</span>
+          <span className="ml-auto font-mono-data text-[10px] text-muted-foreground">{sv.host}</span>
+        </label>
+      ))}
+    </div>
   );
 }

@@ -66,6 +66,7 @@ model TsServerConfig {
   radioStations RadioStation[]
   widgets       Widget[]
   musicRequests MusicRequest[]
+  playlists     Playlist[]
 }
 
 model BotFlow {
@@ -191,10 +192,13 @@ model Song {
 }
 
 model Playlist {
-  id         Int       @id @default(autoincrement())
-  name       String
-  musicBotId Int?
-  musicBot   MusicBot? @relation(fields: [musicBotId], references: [id], onDelete: SetNull)
+  id             Int             @id @default(autoincrement())
+  name           String
+  musicBotId     Int?
+  musicBot       MusicBot?       @relation(fields: [musicBotId], references: [id], onDelete: SetNull)
+  // Owning TS server (null = global, admin only – playlists created before per-server access)
+  serverConfigId Int?
+  serverConfig   TsServerConfig? @relation(fields: [serverConfigId], references: [id], onDelete: Cascade)
   createdAt  DateTime  @default(now())
 
   songs PlaylistSong[]

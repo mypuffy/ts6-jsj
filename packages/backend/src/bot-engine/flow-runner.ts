@@ -20,6 +20,7 @@ import axios from 'axios';
 import { validateUrl } from '../utils/url-validator.js';
 import { ALLOWED_WEBQUERY_COMMANDS } from './command-whitelist.js';
 import crypto from 'crypto';
+import { wsCanSee } from '../utils/ws-scope.js';
 
 const MAX_NODE_VISITS = 100;
 const MAX_DELAY_MS = 300000; // 5 minutes
@@ -76,7 +77,7 @@ export class FlowRunner {
       flowId: flow.id,
       executionId: execution.id,
       triggeredBy: triggerType,
-    });
+    }, flow.serverConfigId);
 
     const startTime = Date.now();
 
@@ -110,7 +111,7 @@ export class FlowRunner {
         flowId: flow.id,
         executionId: execution.id,
         duration: Date.now() - startTime,
-      });
+      }, flow.serverConfigId);
     } catch (err: any) {
       await this.log(ctx, null, 'error', `Flow execution failed: ${err.message}`);
 
@@ -123,7 +124,7 @@ export class FlowRunner {
         flowId: flow.id,
         executionId: execution.id,
         error: err.message,
-      });
+      }, flow.serverConfigId);
     }
   }
 
@@ -630,6 +631,21 @@ export class FlowRunner {
 
   // --- Voice Action Methods ---
 
+  /** Flows may only control music bots on their own TS server (no cross-server access). */
+  private async assertBotScope(botId: number, ctx: { configId: number }): Promise<void> {
+    if (!botId) return;
+    const row = await this.prisma.musicBot.findUnique({ where: { id: botId }, select: { serverConfigId: true } });
+    if (row && row.serverConfigId !== ctx.configId) throw new Error(`Music bot ${botId} belongs to another server`);
+  }
+
+  private getScopedBot(mgr: VoiceBotManager, botId: number, ctx: { configId: number }) {
+    const bot = mgr.getBot(botId);
+    if (bot && bot.currentConfig.serverConfigId !== ctx.configId) {
+      throw new Error(`Music bot ${botId} belongs to another server`);
+    }
+    return bot;
+  }
+
   private getVoiceBotManager(): VoiceBotManager {
     if (!this.voiceBotManager) throw new Error('VoiceBotManager not initialized');
     return this.voiceBotManager;
@@ -637,9 +653,9 @@ export class FlowRunner {
 
   private async executeVoicePlay(data: any, ctx: ExecutionContext): Promise<void> {
     const mgr = this.getVoiceBotManager();
-    const botId = parseInt(await ctx.resolveTemplate(data.botId));
+    const botId = parseInt(await ctx.resolveTemplate(data.botId)); await this.assertBotScope(botId, ctx);
     if (!botId) throw new Error('Voice Play: botId is required');
-    const bot = mgr.getBot(botId);
+    const bot = this.getScopedBot(mgr, botId, ctx);
     if (!bot) throw new Error(`Voice Play: bot ${botId} not found`);
     if (bot.status === 'stopped' || bot.status === 'error') await mgr.startBot(botId);
 
@@ -653,20 +669,22 @@ export class FlowRunner {
           where: { id: playlistId },
           include: { songs: { include: { song: true }, orderBy: { position: 'asc' } } },
         });
-        items = (playlist?.songs ?? []).map((ps: any) => songToQueueItem(ps.song, 'Flow'));
+        items = (playlist?.songs ?? [])
+          .filter((ps: any) => ps.song.serverConfigId === ctx.configId)
+          .map((ps: any) => songToQueueItem(ps.song, 'Flow'));
       }
     }
 
     if (items.length === 0 && data.songId) {
       const songId = parseInt(await ctx.resolveTemplate(data.songId));
       const song = songId ? await this.prisma.song.findUnique({ where: { id: songId } }) : null;
-      if (song) items = [songToQueueItem(song, 'Flow')];
+      if (song && song.serverConfigId === ctx.configId) items = [songToQueueItem(song, 'Flow')];
     }
 
     if (items.length === 0 && data.stationId) {
       const stationId = parseInt(await ctx.resolveTemplate(data.stationId));
       const station = stationId ? await this.prisma.radioStation.findUnique({ where: { id: stationId } }) : null;
-      if (station) items = [stationToQueueItem(station, 'Flow')];
+      if (station && station.serverConfigId === ctx.configId) items = [stationToQueueItem(station, 'Flow')];
     }
 
     // YouTube / SoundCloud link or free-text search (e.g. "{{event.command_args}}")
@@ -694,8 +712,8 @@ export class FlowRunner {
 
   private async executeVoiceNowPlaying(data: any, ctx: ExecutionContext): Promise<void> {
     const mgr = this.getVoiceBotManager();
-    const botId = parseInt(await ctx.resolveTemplate(data.botId));
-    const bot = botId ? mgr.getBot(botId) : undefined;
+    const botId = parseInt(await ctx.resolveTemplate(data.botId)); await this.assertBotScope(botId, ctx);
+    const bot = botId ? this.getScopedBot(mgr, botId, ctx) : undefined;
     const np = bot?.nowPlaying;
     const prog = bot?.playbackProgress;
     // Available as {{temp.music.title}}, {{temp.music.artist}}, {{temp.music.display}} ...
@@ -718,8 +736,8 @@ export class FlowRunner {
 
   private async executeVoiceAutoplay(data: any, ctx: ExecutionContext): Promise<void> {
     const mgr = this.getVoiceBotManager();
-    const botId = parseInt(await ctx.resolveTemplate(data.botId));
-    const bot = botId ? mgr.getBot(botId) : undefined;
+    const botId = parseInt(await ctx.resolveTemplate(data.botId)); await this.assertBotScope(botId, ctx);
+    const bot = botId ? this.getScopedBot(mgr, botId, ctx) : undefined;
     if (!bot) throw new Error('Voice Autoplay: bot not found');
     const v = String(data.enabled);
     const enabled = v === 'on' || v === 'true' ? true : v === 'off' || v === 'false' ? false : !bot.currentConfig.autoplay;
@@ -729,8 +747,8 @@ export class FlowRunner {
 
   private async executeVoiceMessage(data: any, ctx: ExecutionContext): Promise<void> {
     const mgr = this.getVoiceBotManager();
-    const botId = parseInt(await ctx.resolveTemplate(data.botId));
-    const bot = botId ? mgr.getBot(botId) : undefined;
+    const botId = parseInt(await ctx.resolveTemplate(data.botId)); await this.assertBotScope(botId, ctx);
+    const bot = botId ? this.getScopedBot(mgr, botId, ctx) : undefined;
     if (!bot) throw new Error('Voice Message: bot not found');
     const msg = await ctx.resolveTemplate(data.message || '');
     if (msg) bot.sendChannelMessage(msg);
@@ -738,18 +756,18 @@ export class FlowRunner {
 
   private async executeVoiceStop(data: any, ctx: ExecutionContext): Promise<void> {
     const mgr = this.getVoiceBotManager();
-    const botId = parseInt(await ctx.resolveTemplate(data.botId));
+    const botId = parseInt(await ctx.resolveTemplate(data.botId)); await this.assertBotScope(botId, ctx);
     if (!botId) throw new Error('Voice Stop: botId is required');
     await mgr.stopBot(botId);
   }
 
   private async executeVoiceJoinChannel(data: any, ctx: ExecutionContext): Promise<void> {
     const mgr = this.getVoiceBotManager();
-    const botId = parseInt(await ctx.resolveTemplate(data.botId));
+    const botId = parseInt(await ctx.resolveTemplate(data.botId)); await this.assertBotScope(botId, ctx);
     const channelId = await ctx.resolveTemplate(data.channelId);
     const channelPassword = data.channelPassword ? await ctx.resolveTemplate(data.channelPassword) : undefined;
     if (!botId) throw new Error('Voice Join: botId is required');
-    const bot = mgr.getBot(botId);
+    const bot = this.getScopedBot(mgr, botId, ctx);
     if (!bot) throw new Error(`Voice Join: bot ${botId} not found`);
 
     // Remember as default channel for the next connect
@@ -771,25 +789,25 @@ export class FlowRunner {
 
   private async executeVoiceLeaveChannel(data: any, ctx: ExecutionContext): Promise<void> {
     const mgr = this.getVoiceBotManager();
-    const botId = parseInt(await ctx.resolveTemplate(data.botId));
+    const botId = parseInt(await ctx.resolveTemplate(data.botId)); await this.assertBotScope(botId, ctx);
     if (!botId) throw new Error('Voice Leave: botId is required');
     await mgr.stopBot(botId);
   }
 
   private async executeVoiceVolume(data: any, ctx: ExecutionContext): Promise<void> {
     const mgr = this.getVoiceBotManager();
-    const botId = parseInt(await ctx.resolveTemplate(data.botId));
+    const botId = parseInt(await ctx.resolveTemplate(data.botId)); await this.assertBotScope(botId, ctx);
     const volume = parseInt(await ctx.resolveTemplate(data.volume));
     if (!botId) throw new Error('Voice Volume: botId is required');
-    const bot = mgr.getBot(botId);
+    const bot = this.getScopedBot(mgr, botId, ctx);
     if (bot) bot.setVolume(Math.max(0, Math.min(100, volume || 50)));
   }
 
   private async executeVoicePauseResume(data: any, ctx: ExecutionContext): Promise<void> {
     const mgr = this.getVoiceBotManager();
-    const botId = parseInt(await ctx.resolveTemplate(data.botId));
+    const botId = parseInt(await ctx.resolveTemplate(data.botId)); await this.assertBotScope(botId, ctx);
     if (!botId) throw new Error('Voice PauseResume: botId is required');
-    const bot = mgr.getBot(botId);
+    const bot = this.getScopedBot(mgr, botId, ctx);
     if (!bot) return;
     const action = data.action || 'toggle';
     if (action === 'pause') {
@@ -804,9 +822,9 @@ export class FlowRunner {
 
   private async executeVoiceSkip(data: any, ctx: ExecutionContext): Promise<void> {
     const mgr = this.getVoiceBotManager();
-    const botId = parseInt(await ctx.resolveTemplate(data.botId));
+    const botId = parseInt(await ctx.resolveTemplate(data.botId)); await this.assertBotScope(botId, ctx);
     if (!botId) throw new Error('Voice Skip: botId is required');
-    const bot = mgr.getBot(botId);
+    const bot = this.getScopedBot(mgr, botId, ctx);
     if (!bot) return;
     if (data.direction === 'previous') {
       bot.previous();
@@ -817,10 +835,10 @@ export class FlowRunner {
 
   private async executeVoiceSeek(data: any, ctx: ExecutionContext): Promise<void> {
     const mgr = this.getVoiceBotManager();
-    const botId = parseInt(await ctx.resolveTemplate(data.botId));
+    const botId = parseInt(await ctx.resolveTemplate(data.botId)); await this.assertBotScope(botId, ctx);
     const position = parseInt(await ctx.resolveTemplate(data.position));
     if (!botId) throw new Error('Voice Seek: botId is required');
-    const bot = mgr.getBot(botId);
+    const bot = this.getScopedBot(mgr, botId, ctx);
     if (bot) bot.seek(position || 0);
   }
 
@@ -871,10 +889,10 @@ export class FlowRunner {
     }
   }
 
-  private broadcast(type: string, payload: any): void {
+  private broadcast(type: string, payload: any, serverConfigId?: number): void {
     const msg = JSON.stringify({ type, ...payload });
     this.wss.clients.forEach(client => {
-      if (client.readyState === 1) { // WebSocket.OPEN
+      if (client.readyState === 1 && wsCanSee(client, serverConfigId)) { // WebSocket.OPEN
         client.send(msg);
       }
     });

@@ -418,7 +418,7 @@ function LibraryTab() {
 
 function PlaylistsTab() {
   const { selectedConfigId } = useServerStore();
-  const { data, isLoading } = usePlaylists();
+  const { data, isLoading } = usePlaylists(undefined, selectedConfigId);
   const createPlaylist = useCreatePlaylist();
   const deletePlaylist = useDeletePlaylist();
   const addSong = useAddSongToPlaylist();
@@ -441,7 +441,7 @@ function PlaylistsTab() {
   const availableSongs = songList.filter((s) => !playlistSongIds.has(s.id) && (!songFilter || s.title.toLowerCase().includes(songFilter.toLowerCase())));
 
   const handleCreate = () => {
-    createPlaylist.mutate({ name: newName }, {
+    createPlaylist.mutate({ name: newName, serverConfigId: selectedConfigId }, {
       onSuccess: () => { toast.success('Playlist created'); setShowCreate(false); setNewName(''); },
       onError: () => toast.error('Failed to create playlist'),
     });

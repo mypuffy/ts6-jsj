@@ -18,7 +18,7 @@ import { toast } from 'sonner';
 
 export default function Clients() {
   const { selectedConfigId, selectedSid } = useServerStore();
-  const isAdmin = useAuthStore((s) => s.isAdmin());
+  const canManage = useAuthStore((s) => s.canWrite());
   const { data, isLoading } = useClients();
   const kickClient = useKickClient();
   const banClient = useBanClient();
@@ -66,7 +66,7 @@ export default function Clients() {
         },
       },
     ];
-    if (isAdmin) {
+    if (canManage) {
       cols.push({
         id: 'actions',
         header: '',
@@ -102,7 +102,7 @@ export default function Clients() {
       });
     }
     return cols;
-  }, [isAdmin, kickClient, banClient]);
+  }, [canManage, kickClient, banClient]);
 
   if (!selectedConfigId || !selectedSid) return <EmptyState icon={Users} title="No server selected" />;
   if (isLoading) return <PageLoader />;

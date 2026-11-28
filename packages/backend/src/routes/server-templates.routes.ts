@@ -10,11 +10,19 @@ import type { ServerTemplate, ApplyOptions } from '../server-templates/types.js'
 
 /** Global template library: /api/server-templates */
 export const serverTemplateLibraryRoutes: Router = Router();
-serverTemplateLibraryRoutes.use(requireRole('admin'));
+serverTemplateLibraryRoutes.use(requireRole('admin', 'manager'));
+// Managers may browse/apply the library, but only admins may change it
+serverTemplateLibraryRoutes.use((req, res, next) => {
+  if (req.method !== 'GET' && req.user?.role !== 'admin') {
+    res.status(403).json({ error: 'Insufficient permissions' });
+    return;
+  }
+  next();
+});
 
 /** Per virtual server: /api/servers/:configId/vs/:sid/server-templates */
 export const serverTemplateRoutes: Router = Router({ mergeParams: true });
-serverTemplateRoutes.use(requireRole('admin'));
+serverTemplateRoutes.use(requireRole('admin', 'manager'));
 
 function validateTemplate(t: any): ServerTemplate {
   if (!t || typeof t !== 'object') throw new AppError(400, 'Template must be an object');
@@ -130,6 +138,7 @@ serverTemplateRoutes.post('/export', async (req: Request, res: Response, next) =
     const client = pool.getClient(parseInt(String(req.params.configId)));
     const tpl = await exportServer(client, parseInt(String(req.params.sid)), String(req.body.name || 'My server').slice(0, 100));
     if (req.body.save) {
+      if (req.user?.role !== 'admin') throw new AppError(403, 'Only admins can save templates to the library');
       const row = await req.app.locals.prisma.serverLayoutTemplate.create({
         data: { name: tpl.name, description: tpl.description, data: JSON.stringify(tpl) },
       });

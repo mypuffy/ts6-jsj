@@ -41,7 +41,7 @@ const upload = multer({
 
 export const musicLibraryRoutes: Router = Router({ mergeParams: true });
 
-musicLibraryRoutes.use(requireRole('admin'));
+musicLibraryRoutes.use(requireRole('admin', 'manager'));
 
 // GET /songs — List songs for this server
 musicLibraryRoutes.get('/songs', async (req: Request, res: Response, next) => {

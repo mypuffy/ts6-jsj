@@ -54,7 +54,7 @@ function MiniPlayer() {
 
 export function Header() {
   const { user } = useAuthStore();
-  const isAdmin = useAuthStore((s) => s.isAdmin());
+  const canManage = useAuthStore((s) => s.canWrite());
   const logout = useLogout();
 
   return (
@@ -62,7 +62,7 @@ export function Header() {
       <ServerSelector />
 
       <div className="flex items-center gap-2">
-        {isAdmin && <MiniPlayer />}
+        {canManage && <MiniPlayer />}
         <ThemeToggle />
 
         <DropdownMenu>

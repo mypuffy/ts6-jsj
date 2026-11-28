@@ -14,23 +14,23 @@ serverGroupRoutes.get('/', async (req: Request, res: Response, next) => {
   try { res.json(await getClient(req).execute(getSid(req), 'servergrouplist')); } catch (err) { next(err); }
 });
 
-serverGroupRoutes.post('/', requireRole('admin'), async (req: Request, res: Response, next) => {
+serverGroupRoutes.post('/', requireRole('admin', 'manager'), async (req: Request, res: Response, next) => {
   try { res.status(201).json(await getClient(req).execute(getSid(req), 'servergroupadd', req.body)); } catch (err) { next(err); }
 });
 
-serverGroupRoutes.put('/:sgid', requireRole('admin'), async (req: Request, res: Response, next) => {
+serverGroupRoutes.put('/:sgid', requireRole('admin', 'manager'), async (req: Request, res: Response, next) => {
   try {
     res.json(await getClient(req).execute(getSid(req), 'servergrouprename', { sgid: String(req.params.sgid), ...req.body }));
   } catch (err) { next(err); }
 });
 
-serverGroupRoutes.delete('/:sgid', requireRole('admin'), async (req: Request, res: Response, next) => {
+serverGroupRoutes.delete('/:sgid', requireRole('admin', 'manager'), async (req: Request, res: Response, next) => {
   try {
     res.json(await getClient(req).execute(getSid(req), 'servergroupdel', { sgid: String(req.params.sgid), force: 1 }));
   } catch (err) { next(err); }
 });
 
-serverGroupRoutes.post('/:sgid/copy', requireRole('admin'), async (req: Request, res: Response, next) => {
+serverGroupRoutes.post('/:sgid/copy', requireRole('admin', 'manager'), async (req: Request, res: Response, next) => {
   try {
     res.json(await getClient(req).execute(getSid(req), 'servergroupcopy', { ssgid: String(req.params.sgid), ...req.body }));
   } catch (err) { next(err); }
@@ -42,13 +42,13 @@ serverGroupRoutes.get('/:sgid/members', async (req: Request, res: Response, next
   } catch (err) { next(err); }
 });
 
-serverGroupRoutes.post('/:sgid/members', requireRole('admin'), async (req: Request, res: Response, next) => {
+serverGroupRoutes.post('/:sgid/members', requireRole('admin', 'manager'), async (req: Request, res: Response, next) => {
   try {
     res.json(await getClient(req).execute(getSid(req), 'servergroupaddclient', { sgid: String(req.params.sgid), cldbid: req.body.cldbid }));
   } catch (err) { next(err); }
 });
 
-serverGroupRoutes.delete('/:sgid/members/:cldbid', requireRole('admin'), async (req: Request, res: Response, next) => {
+serverGroupRoutes.delete('/:sgid/members/:cldbid', requireRole('admin', 'manager'), async (req: Request, res: Response, next) => {
   try {
     res.json(await getClient(req).execute(getSid(req), 'servergroupdelclient', { sgid: String(req.params.sgid), cldbid: String(req.params.cldbid) }));
   } catch (err) { next(err); }
@@ -60,13 +60,13 @@ serverGroupRoutes.get('/:sgid/permissions', async (req: Request, res: Response, 
   } catch (err) { next(err); }
 });
 
-serverGroupRoutes.put('/:sgid/permissions', requireRole('admin'), async (req: Request, res: Response, next) => {
+serverGroupRoutes.put('/:sgid/permissions', requireRole('admin', 'manager'), async (req: Request, res: Response, next) => {
   try {
     res.json(await getClient(req).execute(getSid(req), 'servergroupaddperm', { sgid: String(req.params.sgid), ...req.body }));
   } catch (err) { next(err); }
 });
 
-serverGroupRoutes.delete('/:sgid/permissions', requireRole('admin'), async (req: Request, res: Response, next) => {
+serverGroupRoutes.delete('/:sgid/permissions', requireRole('admin', 'manager'), async (req: Request, res: Response, next) => {
   try {
     res.json(await getClient(req).execute(getSid(req), 'servergroupdelperm', { sgid: String(req.params.sgid), ...req.body }));
   } catch (err) { next(err); }

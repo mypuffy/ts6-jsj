@@ -86,7 +86,7 @@ function MusicBadge() {
 
 export function Sidebar() {
   const { sidebarCollapsed, toggleSidebar } = useUiStore();
-  const isAdmin = useAuthStore((s) => s.isAdmin());
+  const canManage = useAuthStore((s) => s.canWrite());
   const location = useLocation();
 
   const renderLink = (item: NavItem) => {
@@ -106,7 +106,7 @@ export function Sidebar() {
         {isActive && <span className="absolute left-0 top-1/2 h-5 w-[3px] -translate-y-1/2 rounded-r-full bg-primary" />}
         <item.icon className={cn('h-[18px] w-[18px] shrink-0 transition-colors', isActive ? 'text-primary' : 'text-sidebar-foreground/70 group-hover:text-foreground')} />
         {!sidebarCollapsed && <span className="truncate">{item.label}</span>}
-        {!sidebarCollapsed && item.badge === 'music' && isAdmin && <MusicBadge />}
+        {!sidebarCollapsed && item.badge === 'music' && canManage && <MusicBadge />}
       </NavLink>
     );
     if (!sidebarCollapsed) return link;
@@ -140,9 +140,9 @@ export function Sidebar() {
         <ScrollArea className="flex-1">
           <nav className="space-y-5 px-3 pb-4 pt-1">
             {navSections
-              .filter((section) => !section.adminOnly || isAdmin)
+              .filter((section) => !section.adminOnly || canManage)
               .map((section) => {
-                const visible = section.items.filter((item) => !item.adminOnly || isAdmin);
+                const visible = section.items.filter((item) => !item.adminOnly || canManage);
                 if (visible.length === 0) return null;
                 return (
                   <div key={section.label} className="space-y-0.5">

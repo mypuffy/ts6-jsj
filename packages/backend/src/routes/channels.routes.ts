@@ -26,21 +26,21 @@ channelRoutes.get('/:cid', async (req: Request, res: Response, next) => {
   } catch (err) { next(err); }
 });
 
-channelRoutes.post('/', requireRole('admin'), async (req: Request, res: Response, next) => {
+channelRoutes.post('/', requireRole('admin', 'manager'), async (req: Request, res: Response, next) => {
   try {
     const result = await getClient(req).execute(getSid(req), 'channelcreate', req.body);
     res.status(201).json(result);
   } catch (err) { next(err); }
 });
 
-channelRoutes.put('/:cid', requireRole('admin'), async (req: Request, res: Response, next) => {
+channelRoutes.put('/:cid', requireRole('admin', 'manager'), async (req: Request, res: Response, next) => {
   try {
     const result = await getClient(req).execute(getSid(req), 'channeledit', { cid: String(req.params.cid), ...req.body });
     res.json(result);
   } catch (err) { next(err); }
 });
 
-channelRoutes.delete('/:cid', requireRole('admin'), async (req: Request, res: Response, next) => {
+channelRoutes.delete('/:cid', requireRole('admin', 'manager'), async (req: Request, res: Response, next) => {
   try {
     const result = await getClient(req).execute(getSid(req), 'channeldelete', {
       cid: String(req.params.cid), force: req.query.force || 1,
@@ -49,7 +49,7 @@ channelRoutes.delete('/:cid', requireRole('admin'), async (req: Request, res: Re
   } catch (err) { next(err); }
 });
 
-channelRoutes.post('/:cid/move', requireRole('admin'), async (req: Request, res: Response, next) => {
+channelRoutes.post('/:cid/move', requireRole('admin', 'manager'), async (req: Request, res: Response, next) => {
   try {
     const result = await getClient(req).execute(getSid(req), 'channelmove', {
       cid: String(req.params.cid), ...req.body,
@@ -67,7 +67,7 @@ channelRoutes.get('/:cid/permissions', async (req: Request, res: Response, next)
   } catch (err) { next(err); }
 });
 
-channelRoutes.put('/:cid/permissions', requireRole('admin'), async (req: Request, res: Response, next) => {
+channelRoutes.put('/:cid/permissions', requireRole('admin', 'manager'), async (req: Request, res: Response, next) => {
   try {
     const result = await getClient(req).execute(getSid(req), 'channeladdperm', {
       cid: String(req.params.cid), ...req.body,
@@ -76,7 +76,7 @@ channelRoutes.put('/:cid/permissions', requireRole('admin'), async (req: Request
   } catch (err) { next(err); }
 });
 
-channelRoutes.delete('/:cid/permissions', requireRole('admin'), async (req: Request, res: Response, next) => {
+channelRoutes.delete('/:cid/permissions', requireRole('admin', 'manager'), async (req: Request, res: Response, next) => {
   try {
     const result = await getClient(req).execute(getSid(req), 'channeldelperm', {
       cid: String(req.params.cid), ...req.body,

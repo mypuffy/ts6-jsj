@@ -1,13 +1,27 @@
 import { Router, Request, Response } from 'express';
 import { requireRole } from '../middleware/rbac.js';
 import { AppError } from '../middleware/error-handler.js';
+import { assertServerAccess, serverScopeWhere } from '../middleware/server-access.js';
 
 export const botRoutes: Router = Router();
+
+// Every /:botId route: the flow must belong to a server the user may access
+botRoutes.param('botId', async (req, _res, next, rawId) => {
+  try {
+    const id = parseInt(String(rawId));
+    if (isNaN(id)) throw new AppError(400, 'Invalid bot ID');
+    const flow = await req.app.locals.prisma.botFlow.findUnique({ where: { id }, select: { serverConfigId: true } });
+    if (!flow) throw new AppError(404, 'Bot flow not found');
+    await assertServerAccess(req, flow.serverConfigId);
+    next();
+  } catch (err) { next(err); }
+});
 
 botRoutes.get('/', async (req: Request, res: Response, next) => {
   try {
     const prisma = req.app.locals.prisma;
     const bots = await prisma.botFlow.findMany({
+      where: await serverScopeWhere(req),
       include: { _count: { select: { executions: true } } },
       orderBy: { id: 'asc' },
     });
@@ -32,7 +46,7 @@ botRoutes.get('/:botId', async (req: Request, res: Response, next) => {
   } catch (err) { next(err); }
 });
 
-botRoutes.post('/', requireRole('admin'), async (req: Request, res: Response, next) => {
+botRoutes.post('/', requireRole('admin', 'manager'), async (req: Request, res: Response, next) => {
   try {
     const prisma = req.app.locals.prisma;
     const { name, description, serverConfigId, virtualServerId, flowData } = req.body;
@@ -41,6 +55,8 @@ botRoutes.post('/', requireRole('admin'), async (req: Request, res: Response, ne
     if (!name || isNaN(parsedConfigId)) {
       return res.status(400).json({ error: 'Name and valid serverConfigId are required' });
     }
+
+    await assertServerAccess(req, parsedConfigId);
 
     // Verify server config exists
     const serverConfig = await prisma.tsServerConfig.findUnique({ where: { id: parsedConfigId } });
@@ -60,14 +76,17 @@ botRoutes.post('/', requireRole('admin'), async (req: Request, res: Response, ne
   } catch (err) { next(err); }
 });
 
-botRoutes.put('/:botId', requireRole('admin'), async (req: Request, res: Response, next) => {
+botRoutes.put('/:botId', requireRole('admin', 'manager'), async (req: Request, res: Response, next) => {
   try {
     const prisma = req.app.locals.prisma;
     const data: any = {};
     if (req.body.name !== undefined) data.name = req.body.name;
     if (req.body.description !== undefined) data.description = req.body.description;
     if (req.body.flowData !== undefined) data.flowData = JSON.stringify(req.body.flowData);
-    if (req.body.serverConfigId !== undefined) data.serverConfigId = parseInt(req.body.serverConfigId);
+    if (req.body.serverConfigId !== undefined) {
+      data.serverConfigId = parseInt(req.body.serverConfigId);
+      await assertServerAccess(req, data.serverConfigId);
+    }
     if (req.body.virtualServerId !== undefined) data.virtualServerId = parseInt(req.body.virtualServerId);
 
     const botId = parseInt(String(req.params.botId));
@@ -84,7 +103,7 @@ botRoutes.put('/:botId', requireRole('admin'), async (req: Request, res: Respons
   } catch (err) { next(err); }
 });
 
-botRoutes.delete('/:botId', requireRole('admin'), async (req: Request, res: Response, next) => {
+botRoutes.delete('/:botId', requireRole('admin', 'manager'), async (req: Request, res: Response, next) => {
   try {
     const prisma = req.app.locals.prisma;
     const botId = parseInt(String(req.params.botId));
@@ -98,7 +117,7 @@ botRoutes.delete('/:botId', requireRole('admin'), async (req: Request, res: Resp
   } catch (err) { next(err); }
 });
 
-botRoutes.post('/:botId/enable', requireRole('admin'), async (req: Request, res: Response, next) => {
+botRoutes.post('/:botId/enable', requireRole('admin', 'manager'), async (req: Request, res: Response, next) => {
   try {
     const prisma = req.app.locals.prisma;
     const botId = parseInt(String(req.params.botId));
@@ -112,7 +131,7 @@ botRoutes.post('/:botId/enable', requireRole('admin'), async (req: Request, res:
   } catch (err) { next(err); }
 });
 
-botRoutes.post('/:botId/disable', requireRole('admin'), async (req: Request, res: Response, next) => {
+botRoutes.post('/:botId/disable', requireRole('admin', 'manager'), async (req: Request, res: Response, next) => {
   try {
     const prisma = req.app.locals.prisma;
     const botId = parseInt(String(req.params.botId));
@@ -142,7 +161,7 @@ botRoutes.get('/:botId/executions/:execId/logs', async (req: Request, res: Respo
   try {
     const prisma = req.app.locals.prisma;
     const logs = await prisma.botExecutionLog.findMany({
-      where: { executionId: parseInt(String(req.params.execId)) },
+      where: { executionId: parseInt(String(req.params.execId)), flowId: parseInt(String(req.params.botId)) },
       orderBy: { timestamp: 'asc' },
     });
     res.json(logs);
