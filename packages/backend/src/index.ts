@@ -9,6 +9,7 @@ import { MusicCommandHandler } from './voice/music-command-handler.js';
 import { config } from './config.js';
 import { setYtCookieFile } from './voice/audio/youtube.js';
 import jwt from 'jsonwebtoken';
+import { setWsScope } from './utils/ws-scope.js';
 import fs from 'fs';
 import path from 'path';
 
@@ -54,6 +55,22 @@ async function main() {
         done(false, 401, 'Invalid token');
       }
     },
+  });
+
+  // Remember which TS servers each socket may see (managers/viewers: only assigned ones)
+  wss.on('connection', async (ws, req) => {
+    try {
+      const wsUrl = new URL(req.url!, `http://${req.headers.host}`);
+      const payload = jwt.verify(wsUrl.searchParams.get('token') || '', config.jwtSecret, { algorithms: ['HS256'] }) as { id: number };
+      const user = await prisma.user.findUnique({
+        where: { id: payload.id },
+        select: { role: true, enabled: true, serverAccess: { select: { serverConfigId: true } } },
+      });
+      if (!user || !user.enabled) { ws.close(4401, 'Unauthorized'); return; }
+      setWsScope(ws, user.role === 'admin' ? null : user.serverAccess.map((a) => a.serverConfigId));
+    } catch {
+      ws.close(4401, 'Unauthorized');
+    }
   });
 
   // Initialize TS connection pool

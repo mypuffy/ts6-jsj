@@ -17,7 +17,7 @@ clientRoutes.get('/', async (req: Request, res: Response, next) => {
     const flags: Record<string, string> = {
       '-uid': '', '-away': '', '-voice': '', '-times': '', '-groups': '', '-info': '', '-country': '',
     };
-    if (req.user?.role === 'admin') {
+    if (req.user?.role === 'admin' || req.user?.role === 'manager') {
       flags['-ip'] = '';
     }
     const result = await getClient(req).execute(getSid(req), 'clientlist', flags);
@@ -48,7 +48,7 @@ clientRoutes.get('/:clid', async (req: Request, res: Response, next) => {
   } catch (err) { next(err); }
 });
 
-clientRoutes.post('/:clid/kick', requireRole('admin'), async (req: Request, res: Response, next) => {
+clientRoutes.post('/:clid/kick', requireRole('admin', 'manager'), async (req: Request, res: Response, next) => {
   try {
     const result = await getClient(req).execute(getSid(req), 'clientkick', {
       clid: String(req.params.clid), reasonid: req.body.reasonid || 5, reasonmsg: req.body.reasonmsg,
@@ -57,7 +57,7 @@ clientRoutes.post('/:clid/kick', requireRole('admin'), async (req: Request, res:
   } catch (err) { next(err); }
 });
 
-clientRoutes.post('/:clid/ban', requireRole('admin'), async (req: Request, res: Response, next) => {
+clientRoutes.post('/:clid/ban', requireRole('admin', 'manager'), async (req: Request, res: Response, next) => {
   try {
     const result = await getClient(req).execute(getSid(req), 'banclient', {
       clid: String(req.params.clid), time: req.body.time || 0, banreason: req.body.banreason,
@@ -66,7 +66,7 @@ clientRoutes.post('/:clid/ban', requireRole('admin'), async (req: Request, res: 
   } catch (err) { next(err); }
 });
 
-clientRoutes.post('/:clid/move', requireRole('admin'), async (req: Request, res: Response, next) => {
+clientRoutes.post('/:clid/move', requireRole('admin', 'manager'), async (req: Request, res: Response, next) => {
   try {
     const result = await getClient(req).execute(getSid(req), 'clientmove', {
       clid: String(req.params.clid), cid: req.body.cid, cpw: req.body.cpw,
@@ -75,7 +75,7 @@ clientRoutes.post('/:clid/move', requireRole('admin'), async (req: Request, res:
   } catch (err) { next(err); }
 });
 
-clientRoutes.post('/:clid/poke', requireRole('admin'), async (req: Request, res: Response, next) => {
+clientRoutes.post('/:clid/poke', requireRole('admin', 'manager'), async (req: Request, res: Response, next) => {
   try {
     const result = await getClient(req).execute(getSid(req), 'clientpoke', {
       clid: String(req.params.clid), msg: req.body.msg,
@@ -84,7 +84,7 @@ clientRoutes.post('/:clid/poke', requireRole('admin'), async (req: Request, res:
   } catch (err) { next(err); }
 });
 
-clientRoutes.post('/:clid/message', requireRole('admin'), async (req: Request, res: Response, next) => {
+clientRoutes.post('/:clid/message', requireRole('admin', 'manager'), async (req: Request, res: Response, next) => {
   try {
     const result = await getClient(req).execute(getSid(req), 'sendtextmessage', {
       targetmode: 1, target: String(req.params.clid), msg: req.body.msg,
@@ -109,7 +109,7 @@ clientRoutes.get('/:cldbid/permissions', async (req: Request, res: Response, nex
   }
 });
 
-clientRoutes.put('/:cldbid/permissions', requireRole('admin'), async (req: Request, res: Response, next) => {
+clientRoutes.put('/:cldbid/permissions', requireRole('admin', 'manager'), async (req: Request, res: Response, next) => {
   try {
     const cldbid = String(req.params.cldbid);
     const { permsid, permvalue, permnegated, permskip } = req.body;
@@ -125,7 +125,7 @@ clientRoutes.put('/:cldbid/permissions', requireRole('admin'), async (req: Reque
   } catch (err) { next(err); }
 });
 
-clientRoutes.delete('/:cldbid/permissions', requireRole('admin'), async (req: Request, res: Response, next) => {
+clientRoutes.delete('/:cldbid/permissions', requireRole('admin', 'manager'), async (req: Request, res: Response, next) => {
   try {
     const cldbid = String(req.params.cldbid);
     const { permsid } = req.body;

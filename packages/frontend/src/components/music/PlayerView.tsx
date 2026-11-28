@@ -449,7 +449,7 @@ function AddMusic({ bot, running }: { bot: MusicBotSummary; running: boolean }) 
   const download = useDownloadTrack();
   const { data: songs } = useSongs(tab === 'library' ? configId : null);
   const { data: stations } = useRadioStations(tab === 'radio' ? configId : null);
-  const { data: playlists } = usePlaylists();
+  const { data: playlists } = usePlaylists(undefined, configId);
 
   const busy = playUrl.isPending || queueTrack.isPending;
   const urlMode = isUrl(query.trim());

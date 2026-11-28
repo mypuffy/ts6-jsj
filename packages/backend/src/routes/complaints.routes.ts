@@ -17,13 +17,13 @@ complaintRoutes.get('/', async (req: Request, res: Response, next) => {
   } catch (err) { next(err); }
 });
 
-complaintRoutes.post('/', requireRole('admin'), async (req: Request, res: Response, next) => {
+complaintRoutes.post('/', requireRole('admin', 'manager'), async (req: Request, res: Response, next) => {
   try {
     res.status(201).json(await getClient(req).execute(getSid(req), 'complainadd', req.body));
   } catch (err) { next(err); }
 });
 
-complaintRoutes.delete('/:tcldbid/:fcldbid', requireRole('admin'), async (req: Request, res: Response, next) => {
+complaintRoutes.delete('/:tcldbid/:fcldbid', requireRole('admin', 'manager'), async (req: Request, res: Response, next) => {
   try {
     res.json(await getClient(req).execute(getSid(req), 'complaindel', {
       tcldbid: String(req.params.tcldbid), fcldbid: String(req.params.fcldbid),

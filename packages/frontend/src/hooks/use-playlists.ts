@@ -1,10 +1,10 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { playlistsApi } from '../api/music.api';
 
-export function usePlaylists(musicBotId?: number) {
+export function usePlaylists(musicBotId?: number, serverConfigId?: number | null) {
   return useQuery({
-    queryKey: ['playlists', musicBotId],
-    queryFn: () => playlistsApi.list(musicBotId),
+    queryKey: ['playlists', musicBotId, serverConfigId],
+    queryFn: () => playlistsApi.list(musicBotId, serverConfigId),
   });
 }
 
@@ -19,7 +19,7 @@ export function usePlaylist(id: number | null) {
 export function useCreatePlaylist() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (data: { name: string; musicBotId?: number }) => playlistsApi.create(data),
+    mutationFn: (data: { name: string; musicBotId?: number; serverConfigId?: number | null }) => playlistsApi.create(data),
     onSuccess: () => qc.invalidateQueries({ queryKey: ['playlists'] }),
   });
 }

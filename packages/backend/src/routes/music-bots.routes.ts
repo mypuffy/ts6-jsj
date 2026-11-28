@@ -11,11 +11,24 @@ import {
 import { isUrl, type SearchProvider } from '../voice/audio/sources.js';
 import { EQ_PRESETS } from '../voice/audio/pipeline.js';
 import { musicSettingsFromDb } from '../voice/voice-bot-manager.js';
+import { assertServerAccess, serverScopeWhere, getAllowedServerIds } from '../middleware/server-access.js';
 
 export const musicBotRoutes: Router = Router();
 
-// All routes require admin role
-musicBotRoutes.use(requireRole('admin'));
+// Admins: all bots. Managers: only bots on servers assigned to them.
+musicBotRoutes.use(requireRole('admin', 'manager'));
+
+// Every /:id route: the bot must belong to a server the user may access
+musicBotRoutes.param('id', async (req, _res, next, rawId) => {
+  try {
+    const id = parseInt(String(rawId));
+    if (isNaN(id)) throw new AppError(400, 'Invalid music bot ID');
+    const bot = await req.app.locals.prisma.musicBot.findUnique({ where: { id }, select: { serverConfigId: true } });
+    if (!bot) throw new AppError(404, 'Music bot not found');
+    await assertServerAccess(req, bot.serverConfigId);
+    next();
+  } catch (err) { next(err); }
+});
 
 const SETTINGS_KEYS = ['normalize', 'autoplay', 'announce', 'autoPauseEmpty', 'nowPlayingNick', 'djOnly', 'resumeQueue'] as const;
 
@@ -99,6 +112,7 @@ musicBotRoutes.get('/', async (req: Request, res: Response, next) => {
     const prisma = req.app.locals.prisma;
     const manager: VoiceBotManager = req.app.locals.voiceBotManager;
     const dbBots = await prisma.musicBot.findMany({
+      where: await serverScopeWhere(req),
       include: { serverConfig: { select: { id: true, name: true, host: true } } },
       orderBy: { id: 'asc' },
     });
@@ -137,6 +151,7 @@ musicBotRoutes.post('/', async (req: Request, res: Response, next) => {
     const manager: VoiceBotManager = req.app.locals.voiceBotManager;
     const { name, serverConfigId, nickname, serverPassword, defaultChannel, channelPassword, voicePort, volume, autoStart } = req.body;
     if (!name || !serverConfigId) throw new AppError(400, 'name and serverConfigId are required');
+    await assertServerAccess(req, parseInt(serverConfigId));
 
     const result = await manager.createBot({
       name,
@@ -257,6 +272,7 @@ musicBotRoutes.post('/:id/play', async (req: Request, res: Response, next) => {
 
     const song = await prisma.song.findUnique({ where: { id: parseInt(songId) } });
     if (!song) throw new AppError(404, 'Song not found');
+    await assertServerAccess(req, song.serverConfigId);
 
     const result = await enqueueItems(bot, [songToQueueItem(song, req.user?.username)], req.body.mode ? parseMode(req.body.mode) : 'now');
     res.json({ success: true, ...result });
@@ -328,6 +344,7 @@ musicBotRoutes.post('/:id/play-radio', async (req: Request, res: Response, next)
 
     const station = await prisma.radioStation.findUnique({ where: { id: parseInt(stationId) } });
     if (!station) throw new AppError(404, 'Radio station not found');
+    await assertServerAccess(req, station.serverConfigId);
 
     await enqueueItems(bot, [stationToQueueItem(station, req.user?.username)], 'now');
     res.json({ success: true });
@@ -498,6 +515,7 @@ musicBotRoutes.post('/:id/queue', async (req: Request, res: Response, next) => {
     const bot = getRunningBot(req);
     const song = await prisma.song.findUnique({ where: { id: parseInt(req.body.songId) } });
     if (!song) throw new AppError(404, 'Song not found');
+    await assertServerAccess(req, song.serverConfigId);
 
     const item = songToQueueItem(song, req.user?.username);
     const connected = bot.status === 'connected' || bot.status === 'playing' || bot.status === 'paused';
@@ -526,7 +544,10 @@ musicBotRoutes.post('/:id/queue/playlist', async (req: Request, res: Response, n
       bot.queue.clear();
     }
 
-    const items = playlist.songs.map((ps: any) => songToQueueItem(ps.song, req.user?.username));
+    const allowed = await getAllowedServerIds(req);
+    const items = playlist.songs
+      .filter((ps: any) => allowed === null || allowed.includes(ps.song.serverConfigId))
+      .map((ps: any) => songToQueueItem(ps.song, req.user?.username));
     const connected = bot.status === 'connected' || bot.status === 'playing' || bot.status === 'paused';
     if (connected && items.length) await enqueueItems(bot, items, clearFirst ? 'now' : 'queue');
     else bot.queue.addMany(items);

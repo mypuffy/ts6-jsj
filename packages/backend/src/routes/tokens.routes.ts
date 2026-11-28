@@ -14,10 +14,10 @@ tokenRoutes.get('/', async (req: Request, res: Response, next) => {
   try { res.json(await getClient(req).execute(getSid(req), 'privilegekeylist')); } catch (err) { next(err); }
 });
 
-tokenRoutes.post('/', requireRole('admin'), async (req: Request, res: Response, next) => {
+tokenRoutes.post('/', requireRole('admin', 'manager'), async (req: Request, res: Response, next) => {
   try { res.status(201).json(await getClient(req).execute(getSid(req), 'privilegekeyadd', req.body)); } catch (err) { next(err); }
 });
 
-tokenRoutes.delete('/:token', requireRole('admin'), async (req: Request, res: Response, next) => {
+tokenRoutes.delete('/:token', requireRole('admin', 'manager'), async (req: Request, res: Response, next) => {
   try { res.json(await getClient(req).execute(getSid(req), 'privilegekeydelete', { token: String(req.params.token) })); } catch (err) { next(err); }
 });

@@ -79,7 +79,7 @@ function ClientEntry({ client, depth }: { client: ClientInfo; depth: number }) {
 interface TreeNodeProps {
   node: ChannelNode;
   depth?: number;
-  isAdmin: boolean;
+  canManage: boolean;
   clientsByChannel: Map<number, ClientInfo[]>;
   onDelete: (cid: number, name: string) => void;
   onEdit: (node: ChannelNode) => void;
@@ -88,7 +88,7 @@ interface TreeNodeProps {
   setDraggedCid: (cid: number | null) => void;
 }
 
-function ChannelTreeNode({ node, depth = 0, isAdmin, clientsByChannel, onDelete, onEdit, onDrop, draggedCid, setDraggedCid }: TreeNodeProps) {
+function ChannelTreeNode({ node, depth = 0, canManage, clientsByChannel, onDelete, onEdit, onDrop, draggedCid, setDraggedCid }: TreeNodeProps) {
   const [expanded, setExpanded] = useState(true);
   const [dropOver, setDropOver] = useState(false);
   const hasChildren = node.children.length > 0;
@@ -138,13 +138,13 @@ function ChannelTreeNode({ node, depth = 0, isAdmin, clientsByChannel, onDelete,
       <div
         className={cn(
           'flex items-center gap-1 py-1 px-2 rounded-sm hover:bg-muted/30 transition-colors group text-sm',
-          isAdmin && 'cursor-grab active:cursor-grabbing',
+          canManage && 'cursor-grab active:cursor-grabbing',
           dropOver && 'bg-primary/10 ring-1 ring-primary/40',
           draggedCid === node.cid && 'opacity-40',
         )}
         style={{ paddingLeft: `${depth * 16 + 4}px` }}
-        draggable={isAdmin}
-        onDragStart={isAdmin ? handleDragStart : undefined}
+        draggable={canManage}
+        onDragStart={canManage ? handleDragStart : undefined}
         onDragOver={handleDragOver}
         onDragLeave={handleDragLeave}
         onDrop={handleDrop}
@@ -164,7 +164,7 @@ function ChannelTreeNode({ node, depth = 0, isAdmin, clientsByChannel, onDelete,
 
         <span className="text-[10px] font-mono-data text-muted-foreground/50 shrink-0">#{node.cid}</span>
 
-        {isAdmin && (
+        {canManage && (
           <div className="flex items-center gap-0.5 opacity-0 group-hover:opacity-100 transition-opacity">
             <button
               onClick={() => onEdit(node)}
@@ -202,7 +202,7 @@ function ChannelTreeNode({ node, depth = 0, isAdmin, clientsByChannel, onDelete,
               key={child.cid}
               node={child}
               depth={depth + 1}
-              isAdmin={isAdmin}
+              canManage={canManage}
               clientsByChannel={clientsByChannel}
               onDelete={onDelete}
               onEdit={onEdit}
@@ -219,7 +219,7 @@ function ChannelTreeNode({ node, depth = 0, isAdmin, clientsByChannel, onDelete,
 
 export default function Channels() {
   const { selectedConfigId, selectedSid } = useServerStore();
-  const isAdmin = useAuthStore((s) => s.isAdmin());
+  const canManage = useAuthStore((s) => s.canWrite());
   const { data: channelData, isLoading: channelsLoading } = useChannels();
   const { data: clientData } = useClients();
   const createChannel = useCreateChannel();
@@ -314,7 +314,7 @@ export default function Channels() {
             {Array.isArray(channelData) ? channelData.length : 0} channels · {totalClients} clients online
           </p>
         </div>
-        {isAdmin && (
+        {canManage && (
           <Button size="sm" onClick={() => setShowCreate(true)}>
             <Plus className="h-4 w-4 mr-1" /> Create Channel
           </Button>
@@ -335,7 +335,7 @@ export default function Channels() {
                 <ChannelTreeNode
                   key={node.cid}
                   node={node}
-                  isAdmin={isAdmin}
+                  canManage={canManage}
                   clientsByChannel={clientsByChannel}
                   onDelete={(cid, name) => setDeleteTarget({ cid, name })}
                   onEdit={handleEditOpen}

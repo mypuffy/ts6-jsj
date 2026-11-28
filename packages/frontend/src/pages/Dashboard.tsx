@@ -43,7 +43,7 @@ function StatsCard({ icon: Icon, label, value, sub, accentColor = 'text-primary'
 export default function Dashboard() {
   const { selectedConfigId, selectedSid } = useServerStore();
   const { data, isLoading, error } = useDashboard();
-  const isAdmin = useAuthStore((s) => s.isAdmin());
+  const canManage = useAuthStore((s) => s.canWrite());
   const [bandwidthHistory, setBandwidthHistory] = useState<any[]>([]);
   const [showWidgets, setShowWidgets] = useState(false);
 
@@ -97,7 +97,7 @@ export default function Dashboard() {
           </div>
         </div>
         <div className="flex items-center gap-3">
-          {isAdmin && (
+          {canManage && (
             <Button size="sm" variant="outline" onClick={() => setShowWidgets(true)}>
               <LayoutGrid className="h-3.5 w-3.5 mr-1.5" /> Widgets
             </Button>

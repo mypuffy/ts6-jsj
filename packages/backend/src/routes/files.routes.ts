@@ -70,7 +70,7 @@ fileRoutes.get('/:cid', async (req: Request, res: Response, next) => {
 });
 
 // Create directory
-fileRoutes.post('/:cid/mkdir', requireRole('admin'), async (req: Request, res: Response, next) => {
+fileRoutes.post('/:cid/mkdir', requireRole('admin', 'manager'), async (req: Request, res: Response, next) => {
   try {
     const result = await sshExecute(req, 'ftcreatedir', {
       cid: String(req.params.cid),
@@ -82,7 +82,7 @@ fileRoutes.post('/:cid/mkdir', requireRole('admin'), async (req: Request, res: R
 });
 
 // Delete file
-fileRoutes.delete('/:cid/file', requireRole('admin'), async (req: Request, res: Response, next) => {
+fileRoutes.delete('/:cid/file', requireRole('admin', 'manager'), async (req: Request, res: Response, next) => {
   try {
     const result = await sshExecute(req, 'ftdeletefile', {
       cid: String(req.params.cid),

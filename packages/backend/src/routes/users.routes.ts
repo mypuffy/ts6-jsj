@@ -4,7 +4,19 @@ import { requireRole } from '../middleware/rbac.js';
 import { AppError } from '../middleware/error-handler.js';
 import { validatePassword } from '../utils/validate-password.js';
 
-const VALID_ROLES = ['admin', 'viewer'];
+const VALID_ROLES = ['admin', 'manager', 'viewer'];
+
+/** Replace the set of TS servers a user may access. */
+async function setServerAccess(prisma: any, userId: number, serverIds: unknown) {
+  if (!Array.isArray(serverIds)) throw new AppError(400, 'serverIds must be an array');
+  const ids = [...new Set(serverIds.map((x) => parseInt(String(x))).filter((x) => !isNaN(x)))];
+  const existing = await prisma.tsServerConfig.findMany({ where: { id: { in: ids } }, select: { id: true } });
+  const valid = existing.map((e: { id: number }) => e.id);
+  await prisma.$transaction([
+    prisma.userServerAccess.deleteMany({ where: { userId } }),
+    ...valid.map((serverConfigId: number) => prisma.userServerAccess.create({ data: { userId, serverConfigId } })),
+  ]);
+}
 
 export const userRoutes: Router = Router();
 
@@ -14,10 +26,16 @@ userRoutes.get('/', async (req: Request, res: Response, next) => {
   try {
     const prisma = req.app.locals.prisma;
     const users = await prisma.user.findMany({
-      select: { id: true, username: true, displayName: true, role: true, enabled: true, createdAt: true, lastLoginAt: true },
+      select: {
+        id: true, username: true, displayName: true, role: true, enabled: true, createdAt: true, lastLoginAt: true,
+        serverAccess: { select: { serverConfigId: true } },
+      },
       orderBy: { id: 'asc' },
     });
-    res.json(users);
+    res.json(users.map(({ serverAccess, ...u }: any) => ({
+      ...u,
+      serverIds: serverAccess.map((a: { serverConfigId: number }) => a.serverConfigId),
+    })));
   } catch (err) { next(err); }
 });
 
@@ -37,6 +55,7 @@ userRoutes.post('/', async (req: Request, res: Response, next) => {
     const user = await prisma.user.create({
       data: { username, passwordHash, displayName, role: assignedRole },
     });
+    if (req.body.serverIds !== undefined) await setServerAccess(prisma, user.id, req.body.serverIds);
 
     res.status(201).json({ id: user.id, username: user.username });
   } catch (err) { next(err); }
@@ -60,7 +79,11 @@ userRoutes.put('/:userId', async (req: Request, res: Response, next) => {
       data.passwordHash = await bcrypt.hash(req.body.password, 12);
     }
 
-    await prisma.user.update({ where: { id }, data });
+    if (id === req.user!.id && data.role !== undefined && data.role !== 'admin') {
+      throw new AppError(400, 'You cannot remove your own admin role');
+    }
+    if (Object.keys(data).length) await prisma.user.update({ where: { id }, data });
+    if (req.body.serverIds !== undefined) await setServerAccess(prisma, id, req.body.serverIds);
     res.status(204).send();
   } catch (err) { next(err); }
 });

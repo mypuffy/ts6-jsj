@@ -5,7 +5,7 @@ interface UserInfo {
   id: number;
   username: string;
   displayName: string;
-  role: 'admin' | 'viewer';
+  role: 'admin' | 'manager' | 'viewer';
 }
 
 interface AuthStore {
@@ -16,7 +16,9 @@ interface AuthStore {
   setTokens: (accessToken: string, refreshToken: string) => void;
   logout: () => void;
   isAuthenticated: () => boolean;
+  /** Full admin: users, connections, global settings */
   isAdmin: () => boolean;
+  /** Admin or manager: may change things on the (assigned) TS servers */
   canWrite: () => boolean;
 }
 
@@ -37,7 +39,7 @@ export const useAuthStore = create<AuthStore>()(
         set({ accessToken: null, refreshToken: null, user: null }),
       isAuthenticated: () => !!get().accessToken,
       isAdmin: () => get().user?.role === 'admin',
-      canWrite: () => get().user?.role === 'admin',
+      canWrite: () => get().user?.role === 'admin' || get().user?.role === 'manager',
     }),
     { name: 'ts6-auth' },
   ),

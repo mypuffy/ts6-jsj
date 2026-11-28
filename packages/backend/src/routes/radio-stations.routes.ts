@@ -6,7 +6,7 @@ import type { RadioPreset } from '@ts6/common';
 
 export const radioStationRoutes: Router = Router({ mergeParams: true });
 
-radioStationRoutes.use(requireRole('admin'));
+radioStationRoutes.use(requireRole('admin', 'manager'));
 
 // Built-in radio station presets
 const RADIO_PRESETS: RadioPreset[] = [

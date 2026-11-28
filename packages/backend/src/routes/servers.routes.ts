@@ -4,14 +4,16 @@ import { AppError } from '../middleware/error-handler.js';
 import { WebQueryClient } from '../ts-client/webquery-client.js';
 import type { ConnectionPool } from '../ts-client/connection-pool.js';
 import { encrypt, decrypt } from '../utils/crypto.js';
+import { serverScopeWhere, assertServerAccess } from '../middleware/server-access.js';
 
 export const serverRoutes: Router = Router();
 
-// List all configured TS server connections
+// List configured TS server connections (non-admins only see servers assigned to them)
 serverRoutes.get('/', async (req: Request, res: Response, next) => {
   try {
     const prisma = req.app.locals.prisma;
     const servers = await prisma.tsServerConfig.findMany({
+      where: await serverScopeWhere(req, 'id'),
       select: {
         id: true, name: true, host: true, webqueryPort: true,
         useHttps: true, sshPort: true, enabled: true,
@@ -60,6 +62,7 @@ serverRoutes.post('/', requireRole('admin'), async (req: Request, res: Response,
 // Get server connection details
 serverRoutes.get('/:configId', async (req: Request, res: Response, next) => {
   try {
+    await assertServerAccess(req, parseInt(String(req.params.configId)));
     const prisma = req.app.locals.prisma;
     const server = await prisma.tsServerConfig.findUnique({
       where: { id: parseInt(String(req.params.configId)) },

@@ -3,14 +3,28 @@ import { nanoid } from 'nanoid';
 import { requireRole } from '../middleware/rbac.js';
 import { AppError } from '../middleware/error-handler.js';
 import { widgetDataCache } from './widget-public.routes.js';
+import { assertServerAccess, serverScopeWhere } from '../middleware/server-access.js';
 
 export const widgetRoutes: Router = Router();
+
+// Every /:id route: the widget must belong to a server the user may access
+widgetRoutes.param('id', async (req, _res, next, rawId) => {
+  try {
+    const id = parseInt(String(rawId));
+    if (isNaN(id)) throw new AppError(400, 'Invalid widget ID');
+    const w = await req.app.locals.prisma.widget.findUnique({ where: { id }, select: { serverConfigId: true } });
+    if (!w) throw new AppError(404, 'Widget not found');
+    await assertServerAccess(req, w.serverConfigId);
+    next();
+  } catch (err) { next(err); }
+});
 
 // GET / — List all widgets
 widgetRoutes.get('/', async (req: Request, res: Response, next) => {
   try {
     const prisma = req.app.locals.prisma;
     const widgets = await prisma.widget.findMany({
+      where: await serverScopeWhere(req),
       orderBy: { createdAt: 'desc' },
       include: { serverConfig: { select: { id: true, name: true, host: true } } },
     });
@@ -19,12 +33,13 @@ widgetRoutes.get('/', async (req: Request, res: Response, next) => {
 });
 
 // POST / — Create widget (admin only)
-widgetRoutes.post('/', requireRole('admin'), async (req: Request, res: Response, next) => {
+widgetRoutes.post('/', requireRole('admin', 'manager'), async (req: Request, res: Response, next) => {
   try {
     const prisma = req.app.locals.prisma;
     const { name, serverConfigId, virtualServerId, theme, showChannelTree, showClients, hideEmptyChannels, maxChannelDepth } = req.body;
 
     if (!name || !serverConfigId) throw new AppError(400, 'name and serverConfigId are required');
+    await assertServerAccess(req, parseInt(serverConfigId));
 
     const serverConfig = await prisma.tsServerConfig.findUnique({ where: { id: serverConfigId } });
     if (!serverConfig) throw new AppError(404, 'Server config not found');
@@ -49,7 +64,7 @@ widgetRoutes.post('/', requireRole('admin'), async (req: Request, res: Response,
 });
 
 // PATCH /:id — Update widget (admin only)
-widgetRoutes.patch('/:id', requireRole('admin'), async (req: Request, res: Response, next) => {
+widgetRoutes.patch('/:id', requireRole('admin', 'manager'), async (req: Request, res: Response, next) => {
   try {
     const prisma = req.app.locals.prisma;
     const id = parseInt(req.params.id as string);
@@ -78,7 +93,7 @@ widgetRoutes.patch('/:id', requireRole('admin'), async (req: Request, res: Respo
 });
 
 // DELETE /:id — Delete widget (admin only)
-widgetRoutes.delete('/:id', requireRole('admin'), async (req: Request, res: Response, next) => {
+widgetRoutes.delete('/:id', requireRole('admin', 'manager'), async (req: Request, res: Response, next) => {
   try {
     const prisma = req.app.locals.prisma;
     const id = parseInt(req.params.id as string);
@@ -93,7 +108,7 @@ widgetRoutes.delete('/:id', requireRole('admin'), async (req: Request, res: Resp
 });
 
 // POST /:id/regenerate-token — Rotate token (admin only)
-widgetRoutes.post('/:id/regenerate-token', requireRole('admin'), async (req: Request, res: Response, next) => {
+widgetRoutes.post('/:id/regenerate-token', requireRole('admin', 'manager'), async (req: Request, res: Response, next) => {
   try {
     const prisma = req.app.locals.prisma;
     const id = parseInt(req.params.id as string);

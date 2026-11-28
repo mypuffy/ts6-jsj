@@ -23,8 +23,16 @@
 - Neue Nodes: Now Playing Info, Voice Autoplay, Bot Channel Message. Neue Filter: `trunc:N`, `upper`, `lower`, `trim`, `json`.
 - 11 neue Templates (neue Kategorie „Music“): Now-Playing-Channel, Song-Requests per `!request`, geplante Radio-/DJ-Show, Nachtlautstärke, „Music Follows Me“ (`!dj`), Channel-Jingle, Regeln für Gäste, geplante Ankündigung, `!help`, Discord-Join/Leave-Log, Join-Log.
 
+## Benutzer & Server-Zugriff
+- Neue Rolle **Manager**: volle Rechte (Channels, Gruppen, Rechte, Bans, Tokens, Musikbots, Flows, Templates, Widgets …) – aber **nur auf den Servern, die ihm zugewiesen sind**. Andere Server sieht er gar nicht.
+- **Viewer** sieht ebenfalls nur noch seine zugewiesenen Server (nur lesen).
+- Nur **Admins** dürfen Benutzer, Server-Verbindungen (inkl. API-Key) und globale Einstellungen ändern sowie Templates in der globalen Bibliothek speichern.
+- Settings → Users: Rolle „Manager“ wählbar, Spalte „Servers“ – anklicken, um Server zuzuweisen.
+- Abgesichert auch: Musikbots, Playlists, Songs, Radio, Flows (inkl. Voice-Nodes, keine Steuerung fremder Bots), Widgets und Live-Events per WebSocket.
+- Playlists gehören jetzt zu einem Server. Alte Playlists ohne Server sehen nur Admins.
+
 ## Datenbank
-Neue Felder (MusicBot-Einstellungen, Song.thumbnail, MusicRequest.artist/source/requestedBy/playCount). Werden beim Container-Start per `prisma db push` automatisch angelegt – keine manuelle Migration nötig.
+Neue Felder (Playlist.serverConfigId, MusicBot-Einstellungen, Song.thumbnail, MusicRequest.artist/source/requestedBy/playCount). Werden beim Container-Start per `prisma db push` automatisch angelegt – keine manuelle Migration nötig.
 
 ## Update
 Wie bisher: `docker compose build && docker compose up -d` (Backend + Frontend neu bauen).

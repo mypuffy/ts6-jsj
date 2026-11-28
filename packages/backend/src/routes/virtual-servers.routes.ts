@@ -41,7 +41,7 @@ const ALLOWED_SERVER_EDIT_PARAMS = new Set([
   'virtualserver_log_permissions', 'virtualserver_log_server', 'virtualserver_log_filetransfer',
 ]);
 
-virtualServerRoutes.put('/:sid', requireRole('admin'), async (req: Request, res: Response, next) => {
+virtualServerRoutes.put('/:sid', requireRole('admin', 'manager'), async (req: Request, res: Response, next) => {
   try {
     const sid = parseInt(String(req.params.sid));
     const filtered: Record<string, unknown> = {};
@@ -53,14 +53,14 @@ virtualServerRoutes.put('/:sid', requireRole('admin'), async (req: Request, res:
   } catch (err) { next(err); }
 });
 
-virtualServerRoutes.post('/', requireRole('admin'), async (req: Request, res: Response, next) => {
+virtualServerRoutes.post('/', requireRole('admin', 'manager'), async (req: Request, res: Response, next) => {
   try {
     const result = await getClient(req).execute(0, 'servercreate', req.body);
     res.status(201).json(result);
   } catch (err) { next(err); }
 });
 
-virtualServerRoutes.post('/:sid/start', requireRole('admin'), async (req: Request, res: Response, next) => {
+virtualServerRoutes.post('/:sid/start', requireRole('admin', 'manager'), async (req: Request, res: Response, next) => {
   try {
     const sid = parseInt(String(req.params.sid));
     const result = await getClient(req).execute(0, 'serverstart', { sid });
@@ -68,7 +68,7 @@ virtualServerRoutes.post('/:sid/start', requireRole('admin'), async (req: Reques
   } catch (err) { next(err); }
 });
 
-virtualServerRoutes.post('/:sid/stop', requireRole('admin'), async (req: Request, res: Response, next) => {
+virtualServerRoutes.post('/:sid/stop', requireRole('admin', 'manager'), async (req: Request, res: Response, next) => {
   try {
     const sid = parseInt(String(req.params.sid));
     const result = await getClient(req).execute(0, 'serverstop', { sid });
@@ -76,7 +76,7 @@ virtualServerRoutes.post('/:sid/stop', requireRole('admin'), async (req: Request
   } catch (err) { next(err); }
 });
 
-virtualServerRoutes.delete('/:sid', requireRole('admin'), async (req: Request, res: Response, next) => {
+virtualServerRoutes.delete('/:sid', requireRole('admin', 'manager'), async (req: Request, res: Response, next) => {
   try {
     const sid = parseInt(String(req.params.sid));
     const result = await getClient(req).execute(0, 'serverdelete', { sid });
@@ -84,7 +84,7 @@ virtualServerRoutes.delete('/:sid', requireRole('admin'), async (req: Request, r
   } catch (err) { next(err); }
 });
 
-virtualServerRoutes.post('/:sid/snapshot', requireRole('admin'), async (req: Request, res: Response, next) => {
+virtualServerRoutes.post('/:sid/snapshot', requireRole('admin', 'manager'), async (req: Request, res: Response, next) => {
   try {
     const sid = parseInt(String(req.params.sid));
     const result = await getClient(req).execute(sid, 'serversnapshotcreate');
@@ -92,7 +92,7 @@ virtualServerRoutes.post('/:sid/snapshot', requireRole('admin'), async (req: Req
   } catch (err) { next(err); }
 });
 
-virtualServerRoutes.post('/:sid/snapshot/deploy', requireRole('admin'), async (req: Request, res: Response, next) => {
+virtualServerRoutes.post('/:sid/snapshot/deploy', requireRole('admin', 'manager'), async (req: Request, res: Response, next) => {
   try {
     const sid = parseInt(String(req.params.sid));
     const result = await getClient(req).executePost(sid, 'serversnapshotdeploy', req.body);
